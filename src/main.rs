@@ -195,7 +195,7 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::NaiveDate;
+    use chrono::TimeZone;
 
     impl<'a> FileSet<'a> {
         fn dir_name(&self) -> &str {
@@ -229,7 +229,7 @@ mod tests {
     fn timestamped_file_path_constructed() {
         let p = join_path(&["path", "to", "log-*.clef"]);
         let file_set = FileSet::new(&p, FilenameFormat::Timestamp).unwrap();
-        let timestamp = DateTime::<Utc>::from_utc(NaiveDate::from_ymd(2016, 7, 8).and_hms(9, 10, 11), Utc);
+        let timestamp = Utc.with_ymd_and_hms(2016, 7, 8, 9, 10, 11).unwrap();
         let path = file_set.make_file_path(timestamp);
 
         let q = join_path(&["path", "to", "log-00000000577f6df3.clef"]);
@@ -240,7 +240,7 @@ mod tests {
     fn readable_file_path_constructed() {
         let p = join_path(&["path", "to", "log-*.clef"]);
         let file_set = FileSet::new(&p, FilenameFormat::Readable).unwrap();
-        let timestamp = DateTime::<Utc>::from_utc(NaiveDate::from_ymd(2016, 7, 8).and_hms(9, 10, 11), Utc);
+        let timestamp = Utc.with_ymd_and_hms(2016, 7, 8, 9, 10, 11).unwrap();
         let path = file_set.make_file_path(timestamp);
 
         let q = join_path(&["path", "to", "log-2016-07-08T09_10_11Z.clef"]);
