@@ -13,6 +13,9 @@
     },
     "linux-arm64": {
       "executable": "linux-arm64/jsonarchive"
+    },
+    "wasi-wasm": {
+      "executable": "wasi-wasm/jsonarchive.wasm"
     }
   },
   "settings": {
