@@ -135,9 +135,48 @@ fn is_truthy(name: impl AsRef<str>) -> Result<bool, Box<dyn Error>> {
     }
 }
 
+/// Convert a Windows-style path to the path that the same location has inside Seq's WASI sandbox, or return
+/// `None` when the path isn't recognizably a Windows one.
+///
+/// WASI guests see POSIX paths: `\` isn't a separator, and only a path with a leading `/` is absolute. Seq mounts
+/// Windows directories into the sandbox accordingly, with `C:\Archive` at `/C:/Archive`, and
+/// `\\server\share\archive` at `/server/share/archive`. App settings still carry paths as they're written on the
+/// host, so a path that begins with a drive (`C:\` or `C:/`) or a UNC prefix (`\\`) is assumed to use Windows
+/// syntax.
+///
+/// Case is preserved; the sandbox matches paths case-sensitively, including on Windows hosts.
+#[cfg(any(target_os = "wasi", test))]
+fn windows_path_to_guest_path(path: &str) -> Option<String> {
+    let bytes = path.as_bytes();
+
+    let has_drive_prefix = bytes.len() >= 3
+        && bytes[0].is_ascii_alphabetic()
+        && bytes[1] == b':'
+        && (bytes[2] == b'\\' || bytes[2] == b'/');
+
+    let has_unc_prefix = path.starts_with(r"\\");
+
+    if !has_drive_prefix && !has_unc_prefix {
+        return None;
+    }
+
+    // Both separators are accepted by Windows, and runs of them are equivalent to a single one. Empty segments
+    // are dropped so that the result matches the normalized guest paths that Seq mounts directories at.
+    let mut guest_path = String::with_capacity(path.len() + 1);
+    for segment in path.split(['\\', '/']).filter(|segment| !segment.is_empty()) {
+        guest_path.push('/');
+        guest_path.push_str(segment);
+    }
+
+    Some(guest_path)
+}
+
 fn run() -> Result<(), Box<dyn Error>> {
     let file_set_var = env::var("SEQ_APP_SETTING_FILESET")
         .map_err(|_| AppError("the `SEQ_APP_SETTING_FILESET` environment variable is not set"))?;
+
+    #[cfg(target_os = "wasi")]
+    let file_set_var = windows_path_to_guest_path(&file_set_var).unwrap_or(file_set_var);
 
     let file_set = FileSet::new(
         &file_set_var,
@@ -245,5 +284,66 @@ mod tests {
 
         let q = join_path(&["path", "to", "log-2016-07-08T09_10_11Z.clef"]);
         assert_eq!(&q, path.to_str().unwrap());
+    }
+
+    #[test]
+    fn windows_drive_paths_are_converted_to_guest_paths() {
+        let cases = [
+            (r"C:\Archive\events-*.json", "/C:/Archive/events-*.json"),
+            ("C:/Archive/events-*.json", "/C:/Archive/events-*.json"),
+            (r"d:\Archive/Nested\events-*.json", "/d:/Archive/Nested/events-*.json"),
+            (r"C:\events-*.json", "/C:/events-*.json"),
+            (r"C:\\Archive\\events-*.json", "/C:/Archive/events-*.json"),
+            (r"C:\Archive\", "/C:/Archive"),
+            (r"C:\", "/C:"),
+        ];
+
+        for (windows, guest) in cases {
+            assert_eq!(Some(guest), windows_path_to_guest_path(windows).as_deref(), "{}", windows);
+        }
+    }
+
+    #[test]
+    fn windows_unc_paths_are_converted_to_guest_paths() {
+        let cases = [
+            (r"\\server\share\archive\events-*.json", "/server/share/archive/events-*.json"),
+            (r"\\server\share/archive\events-*.json", "/server/share/archive/events-*.json"),
+        ];
+
+        for (windows, guest) in cases {
+            assert_eq!(Some(guest), windows_path_to_guest_path(windows).as_deref(), "{}", windows);
+        }
+    }
+
+    #[test]
+    fn non_windows_paths_are_not_converted() {
+        let cases = [
+            "/var/archive/events-*.json",
+            "/C:/Archive/events-*.json",
+            "//server/share/events-*.json",
+            "archive/events-*.json",
+            r"archive\events-*.json",
+            r"\Archive\events-*.json",
+            r"C:Archive\events-*.json",
+            r"1:\Archive\events-*.json",
+            "C:",
+            "",
+        ];
+
+        for path in cases {
+            assert_eq!(None, windows_path_to_guest_path(path), "{}", path);
+        }
+    }
+
+    #[test]
+    fn converted_windows_path_is_split() {
+        let p = windows_path_to_guest_path(r"C:\Archive\events-*.json").unwrap();
+        let file_set = FileSet::new(&p, FilenameFormat::Timestamp).unwrap();
+
+        // Guest paths are only meaningful with POSIX path handling, as on the WASI target.
+        if cfg!(unix) {
+            assert_eq!("/C:/Archive", file_set.dir_name());
+        }
+        assert_eq!("events-*.json", file_set.file_name_template());
     }
 }
