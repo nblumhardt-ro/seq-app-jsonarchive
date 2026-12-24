@@ -9,10 +9,11 @@
     <language>en-US</language>
     <projectUrl>https://github.com/datalust/seq-app-jsonarchive</projectUrl>
     <licenseUrl>http://www.apache.org/licenses/LICENSE-2.0</licenseUrl>
-    <iconUrl>https://raw.githubusercontent.com/datalust/seq-app-jsonarchive/dev/asset/seq-app-jsonarchive.png</iconUrl>
+    <icon>seq-app-jsonarchive.png</icon>
     <tags>seq-app</tags>
   </metadata>
   <files>
+    <file src="asset\seq-app-jsonarchive.png" target="" />
     <file src="jsonarchive.exe.d.json" target="" />
     <file src="target\x86_64-pc-windows-msvc\release\jsonarchive.exe" target="" />
     <file src="target\x86_64-pc-windows-msvc\release\jsonarchive.exe" target="win-x64" />

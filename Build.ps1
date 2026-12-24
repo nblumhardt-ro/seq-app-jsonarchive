@@ -32,5 +32,5 @@ if ($LASTEXITCODE) { exit 1 }
 cargo build --release --target=wasm32-wasip1
 if ($LASTEXITCODE) { exit 1 }
 
-& .\tool\nuget.exe pack .\Seq.App.JsonArchive.nuspec -version $version -outputdirectory .\publish
+& dotnet pack .\Seq.App.JsonArchive.nuspec --version $version --output .\publish
 exit $LASTEXITCODE
