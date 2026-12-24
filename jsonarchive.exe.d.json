@@ -21,7 +21,8 @@
   "settings": {
     "fileSet": {
       "displayName": "File set",
-      "helpText": "The full path and filename pattern to write, for example `C:\\Archive\\events-*.json`. The app will replace the wildcard `*` with a timestamp denoting the creation time of each file."
+      "helpText": "The full path and filename pattern to write, for example `C:\\Archive\\events-*.json`. The app will replace the wildcard `*` with a timestamp denoting the creation time of each file.",
+      "sandboxRequirements": "This path must already exist, and be visible within the app sandbox, or no files will be written. This setting is case-sensitive on all platforms."
     },
     "readableFilenames": {
       "inputType": "Checkbox",
